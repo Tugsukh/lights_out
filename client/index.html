@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lights Out &mdash; Hide &amp; Seek (LAN)</title>
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+
+  <!-- Three.js is served by the game server from node_modules: no CDN, works without internet. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/three.module.js",
+        "three/addons/": "/vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- The 3D view fills the screen; every UI element is a layer on top of it. -->
+  <canvas id="scene"></canvas>
+  <!-- F3: frame rate / ping counter, visible on every screen -->
+  <div id="stats" class="stats hidden"></div>
+
+  <!-- ======================= HUD (in game) ======================= -->
+  <div id="hud" class="layer hidden">
+    <div id="vignette" class="vignette"></div>
+    <!-- Inside a locker / wardrobe: you peek out through the slits (client/game.js onHiddenChanged) -->
+    <div id="hide-overlay" class="hide-overlay hidden"><div class="hide-slits"></div><div class="hide-label">Hiding · E to step out</div></div>
+    <div class="hud-top">
+      <div id="role-chip" class="chip">HIDER</div>
+      <div class="hud-clock">
+        <div id="phase-label" class="clock-label">LOBBY</div>
+        <div id="timer" class="clock">0:00</div>
+      </div>
+      <div class="hud-objective">
+        <div id="objective-main" class="chip chip-quiet">&mdash;</div>
+        <div id="objective-sub" class="sub"></div>
+      </div>
+    </div>
+
+    <div id="crosshair" class="crosshair"></div>
+    <div id="prompt" class="prompt hidden"><kbd>E</kbd><span id="prompt-text"></span></div>
+
+    <div class="hud-stamina">
+      <div class="stamina-label"><span>STAMINA</span><span id="stance-label"></span></div>
+      <div class="stamina-track"><div id="stamina-bar"></div></div>
+    </div>
+
+    <div id="hud-hint" class="hud-hint"></div>
+    <div id="alert" class="alert hidden"><div id="alert-title"></div><div id="alert-sub"></div></div>
+    <div id="toasts" class="toasts"></div>
+
+    <div id="spectator" class="spectator hidden">
+      <div id="spectator-status" class="spec-status"></div>
+      <div class="spec-bar">
+        <span class="spec-key">&#9664; Q</span>
+        <span>SPECTATING <b id="spectator-name"></b></span>
+        <span class="spec-key">E &#9654;</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= Start menu (3D, see client/menu.js) ======================= -->
+  <!-- The menu words live in the 3D scene. These are the panels that open after the
+       camera has flown to an object, plus a small hint bar. -->
+  <!-- Security-camera overlay of the start menu (client/cctv.js) -->
+  <div id="cctv" class="layer cctv hidden" data-look="nightvision" aria-hidden="true">
+    <div class="cctv-corner tl"></div><div class="cctv-corner tr"></div>
+    <div class="cctv-corner bl"></div><div class="cctv-corner br"></div>
+    <div class="cctv-top">
+      <div id="cctv-cam" class="cctv-cam">CAM 1</div>
+      <div class="cctv-rec"><i></i>REC</div>
+    </div>
+    <div class="cctv-cross"></div>
+    <!-- Extras that only some looks show -->
+    <div class="cctv-play">PLAY <b></b></div>
+    <div class="cctv-nv">IR ON · GAIN 4×</div>
+    <div class="cctv-scale"><span>38°</span><i></i><span>12°</span></div>
+    <div class="cctv-bottom">
+      <div id="cctv-date" class="cctv-date"></div>
+    </div>
+  </div>
+
+  <div id="menu-hint" class="layer menu-hint hidden">
+    <div class="menu-hint-bar"><span id="menu-hint-text">Point at something in the hall and click</span></div>
+  </div>
+
+  <div id="join-screen" class="layer menu-layer hidden">
+    <div class="card menu-panel">
+      <div class="panel-kicker">Reception</div>
+      <h2 class="panel-title">Play</h2>
+      <form id="join-form" autocomplete="off">
+        <label class="field">
+          <span>Your name</span>
+          <input id="join-name" type="text" maxlength="16" placeholder="e.g. Alex" required>
+        </label>
+        <div class="field">
+          <span>Your colour</span>
+          <div id="join-colors" class="swatches"></div>
+        </div>
+        <div id="join-info" class="join-info"></div>
+        <div id="join-error" class="form-error hidden"></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost" data-menu-back>Back</button>
+          <button type="submit" class="btn btn-primary">Join the lobby</button>
+        </div>
+      </form>
+      <p class="foot">Runs on your local network. No internet needed once installed.</p>
+    </div>
+  </div>
+
+  <div id="howto-panel" class="layer menu-layer hidden">
+    <div class="card menu-panel wide">
+      <div class="panel-kicker">Notice board</div>
+      <h2 class="panel-title">How to play</h2>
+      <ol class="howto">
+        <li>One player is the <b>seeker</b>, everyone else <b>hides</b>. While the hiders run, the seeker's screen stays black.</li>
+        <li>The seeker hunts with a flashlight and <b>clicks</b> to catch a hider who is close, in front and in plain sight.</li>
+        <li>Hiders press <kbd>E</kbd> at <b>glowing screens</b> to do tasks. Finish enough and the green <b>exit door</b> in the library opens for you.</li>
+        <li>Hiders win if at least half of them escape in time. Otherwise the seeker wins.</li>
+      </ol>
+      <table class="keys">
+        <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>move</td><td><kbd>Shift</kbd></td><td>sprint</td></tr>
+        <tr><td><kbd>C</kbd></td><td>crouch (quiet, fits under desks)</td><td><kbd>E</kbd></td><td>use a station</td></tr>
+        <tr><td>Click</td><td>catch (seeker)</td><td><kbd>Q</kbd> <kbd>E</kbd></td><td>switch player (spectating)</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>free the mouse / cancel a task</td><td><kbd>M</kbd></td><td>sound on / off</td></tr>
+      </table>
+      <p class="note">Your heart starts pounding when the seeker is close. Crouching is almost silent; sprinting is loud.</p>
+      <div class="btn-row"><button type="button" class="btn btn-ghost" data-menu-back>Back</button></div>
+    </div>
+  </div>
+
+  <div id="settings-panel" class="layer menu-layer hidden">
+    <div class="card menu-panel">
+      <div class="panel-kicker">Fuse box</div>
+      <h2 class="panel-title">Settings</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="controls">Controls</button>
+        <button type="button" class="tab" data-tab="graphics">Graphics</button>
+        <button type="button" class="tab" data-tab="sound">Sound</button>
+      </div>
+      <div class="tab-page" data-page="controls">
+        <div class="settings">
+          <div class="setting-row"><label for="set-sensitivity">Mouse sensitivity</label><input id="set-sensitivity" type="range" min="0.2" max="3" step="0.05"><span id="set-sensitivity-value" class="setting-value"></span></div>
+          <div class="setting-row"><label for="set-raw">Raw mouse input</label><label class="check"><input id="set-raw" type="checkbox"> skip Windows mouse acceleration</label><span></span></div>
+        </div>
+        <p class="note">Raw input makes aiming feel more direct. Turn it off if the mouse feels odd.</p>
+      </div>
+      <div class="tab-page hidden" data-page="graphics">
+        <div class="settings">
+          <div class="setting-row"><label>Quality</label><div id="set-quality" class="choices"></div><span></span></div>
+          <div class="setting-row"><label>Camera look</label><div id="set-look" class="choices"></div><span></span></div>
+          <div class="setting-row"><label for="set-camfx">Camera look in game</label><label class="check"><input id="set-camfx" type="checkbox"> keep the camera look while playing</label><span></span></div>
+          <div class="setting-row"><label for="set-fps">FPS counter</label><label class="check"><input id="set-fps" type="checkbox"> show (or press <kbd>F3</kbd>)</label><span></span></div>
+        </div>
+        <p class="note"><b>Auto</b> starts on High and steps down by itself if the picture gets choppy. <b>Low</b> has no shadows and fewer pixels, for slow laptops. The camera look covers the game too; turn it off for a plain picture or a few more frames per second.</p>
+      </div>
+      <div class="tab-page hidden" data-page="sound">
+        <div class="settings">
+          <div class="setting-row"><label for="set-volume">Volume</label><input id="set-volume" type="range" min="0" max="1" step="0.05"><span id="set-volume-value" class="setting-value"></span></div>
+        </div>
+        <p class="note">Press <kbd>M</kbd> in game to mute and unmute.</p>
+      </div>
+      <p class="note subtle">Saved in this browser. They only change things on this screen.</p>
+      <div class="btn-row"><button type="button" class="btn btn-ghost" data-menu-back>Back</button></div>
+    </div>
+  </div>
+
+  <div id="credits-panel" class="layer menu-layer hidden">
+    <div class="card menu-panel">
+      <div class="panel-kicker">Planter</div>
+      <h2 class="panel-title">Credits</h2>
+      <p><b>Lights Out</b>: a hide-and-seek game for your local network.</p>
+      <p class="note">Built with Three.js, Socket.io and Express. Every texture and sound is generated in code; nothing is downloaded while you play.</p>
+      <div class="btn-row"><button type="button" class="btn btn-ghost" data-menu-back>Back</button></div>
+    </div>
+  </div>
+  <!-- ======================= Lobby panel ======================= -->
+  <div id="lobby-panel" class="layer lobby-layer hidden">
+    <div class="card lobby-card">
+      <div class="lobby-head">
+        <h2>Lobby</h2>
+        <span id="lobby-count" class="muted"></span>
+      </div>
+      <ul id="lobby-players" class="player-list"></ul>
+
+      <h3>Settings</h3>
+      <div id="lobby-settings" class="settings"></div>
+      <p id="lobby-note" class="note"></p>
+
+      <div class="btn-row">
+        <button id="btn-ready" class="btn">I'm ready</button>
+        <button id="btn-walk" class="btn btn-ghost">Walk around</button>
+        <button id="btn-start" class="btn btn-primary hidden">Start round</button>
+      </div>
+    </div>
+    <div class="lobby-hint-card">Press <kbd>Esc</kbd> to bring this menu back while walking around.</div>
+  </div>
+
+  <!-- ======================= Click to (re)join ======================= -->
+  <div id="click-to-play" class="layer click-layer hidden">
+    <div class="click-box">
+      <div class="click-title">CLICK TO PLAY</div>
+      <div id="click-sub" class="click-sub"></div>
+    </div>
+  </div>
+
+  <!-- ======================= Seeker counting screen ======================= -->
+  <div id="blackout" class="layer blackout hidden">
+    <div class="blackout-inner">
+      <div class="blackout-title">No peeking</div>
+      <div class="blackout-text">The hiders are finding a spot. Your screen stays black until they are done.</div>
+      <div id="blackout-count" class="blackout-count">30</div>
+      <button id="blackout-lock" class="btn btn-primary hidden">Click to grab the mouse</button>
+    </div>
+  </div>
+
+  <!-- ======================= Task overlay ======================= -->
+  <div id="task-overlay" class="layer task-layer hidden">
+    <div class="card task-card">
+      <div class="task-head">
+        <div>
+          <div id="task-station" class="task-station"></div>
+          <h2 id="task-title"></h2>
+        </div>
+        <button id="task-cancel" class="btn btn-ghost btn-small" title="Cancel (Esc)">Cancel <kbd>Esc</kbd></button>
+      </div>
+      <p id="task-instructions" class="task-instructions"></p>
+      <div id="task-body" class="task-body"></div>
+      <div id="task-feedback" class="task-feedback"></div>
+    </div>
+  </div>
+
+  <!-- ======================= End screen ======================= -->
+  <div id="end-screen" class="layer end-layer hidden">
+    <div class="card end-card">
+      <div id="end-kicker" class="end-kicker">ROUND OVER</div>
+      <h1 id="end-title" class="end-title">HIDERS WIN</h1>
+      <p id="end-reason" class="end-reason"></p>
+      <table id="end-table" class="end-table"></table>
+      <div class="btn-row">
+        <button id="btn-again" class="btn btn-primary hidden">Play again</button>
+        <button id="btn-lobby" class="btn btn-ghost hidden">Back to lobby</button>
+        <span id="end-wait" class="muted hidden">Waiting for the host&hellip;</span>
+      </div>
+      <div id="end-lock-hint" class="note hidden">Press <kbd>Esc</kbd> to free the mouse.</div>
+    </div>
+  </div>
+
+  <!-- ======================= Connection lost ======================= -->
+  <div id="disconnected" class="layer menu hidden">
+    <div class="card join-card">
+      <h1 class="logo small">CONNECTION<span>LOST</span></h1>
+      <p class="tagline" id="disconnected-text">The game server is unreachable.</p>
+      <p class="foot">Make sure the server is running (<code>npm start</code>) on the host PC, then reload this page.</p>
+      <button id="btn-reload" class="btn btn-primary btn-wide">Reconnect</button>
+    </div>
+  </div>
+
+  <div id="fatal" class="layer menu hidden">
+    <div class="card join-card">
+      <h1 class="logo small">SOMETHING<span>BROKE</span></h1>
+      <pre id="fatal-text" class="fatal-text"></pre>
+      <p class="foot">Reload the page to try again.</p>
+    </div>
+  </div>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
