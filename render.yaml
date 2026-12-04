@@ -1,0 +1,15 @@
+# Render blueprint: hosts the game server online, built straight from this GitHub repo.
+# Render reads this file when you press "Deploy to Render" in the README (or New → Blueprint).
+# Every push to main redeploys automatically.
+services:
+  - type: web
+    name: lights-out
+    runtime: node
+    plan: free # sleeps after ~15 min without players; the first visit then takes about a minute
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start # the server listens on the PORT Render gives it
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

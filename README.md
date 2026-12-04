@@ -45,7 +45,28 @@ Allow it on **private** networks, or the other PCs cannot connect. If you clicke
 tick Node.js for private networks. On macOS/Linux allow incoming connections on
 the game port.
 
-## How to play
+## Play online (host it on Render)
+
+The game needs a running Node.js server (GitHub Pages only serves static files, so it
+cannot host it). Render can run it for free, built straight from this repo:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Tugsukh/lights_out)
+
+1. Press the button, sign in to Render with your GitHub account and confirm. Render reads
+   `render.yaml` (free web service, `npm ci --omit=dev`, `npm start`).
+2. After the first build (a few minutes) you get an address like
+   `https://lights-out-xxxx.onrender.com`. Send it to your friends: everyone opens it in
+   their browser, from anywhere.
+3. Every `git push` to `main` redeploys the game automatically.
+
+Good to know:
+
+- The free plan sleeps after about 15 minutes without players. The first visit after that
+  takes about a minute to wake it up; then it plays normally.
+- Everyone with the address can join (there are no passwords). One round runs at a time
+  on one server, the same as on a LAN.
+- Pick a region close to your players when Render asks; the farther away, the more lag.
+
 
 1. The game opens on a **start menu inside the school's entrance hall**, seen through a security
    camera. Now and then the power cuts out, or the monster stalks past the far doorway. Point at a word in the
