@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MAP } from '/shared/map.js';
+import { MAP, wingAt } from '/shared/map.js';
 import { CONFIG } from '/shared/config.js';
 import { createMaterials, MATERIAL_DEFS } from './materials.js';
 
@@ -80,23 +80,30 @@ export function createWorld(canvas) {
   const overheadGroup = new THREE.Group(); // roof / ceilings / upper floor
   scene.add(staticGroup, overheadGroup);
 
+  const wingShades = {}; // wing id -> its own copy of the lamp-shade material
   const buckets = new Map();
   for (const b of MAP.boxes) {
     if (b.invisible) continue; // collision-only filler inside furniture: not drawn
     if (b.mat === 'exitDoor') continue; // the exit door is its own animated mesh (stations.js)
     const def = MATERIAL_DEFS[b.mat];
     const mat = def ? b.mat : 'wall'; // unknown material names fall back to wall
-    const key = `${mat}|${b.lobbyHidden ? 1 : 0}`;
+    // Lamp shades are split by wing, so one wing's shades can go dark in a power cut.
+    const key = `${mat}|${b.lobbyHidden ? 1 : 0}|${mat === 'lamp' && b.wing ? b.wing : ''}`;
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(b);
   }
   for (const [key, list] of buckets) {
-    const [matName, hidden] = key.split('|');
+    const [matName, hidden, wing] = key.split('|');
     const parts = list.map(boxGeometry);
     const merged = mergeGeometries(parts, false);
     for (const p of parts) p.dispose();
     const def = MATERIAL_DEFS[matName];
-    const mesh = new THREE.Mesh(merged, materials[matName]);
+    let material = materials[matName];
+    if (wing) {
+      if (!wingShades[wing]) wingShades[wing] = material.clone();
+      material = wingShades[wing];
+    }
+    const mesh = new THREE.Mesh(merged, material);
     mesh.castShadow = !def.noShadow;
     mesh.receiveShadow = true;
     (hidden === '1' ? overheadGroup : staticGroup).add(mesh);
@@ -114,6 +121,7 @@ export function createWorld(canvas) {
       light.target.position.set(l.x, 0, l.z);
       scene.add(light.target);
       light.userData.baseIntensity = l.intensity;
+      light.userData.wing = wingAt(l.x).id;
       spots.push(light);
       if (view.spotShadows) {
         light.castShadow = true;
@@ -132,6 +140,17 @@ export function createWorld(canvas) {
   // number of lights would make every material recompile its shader.
   const lamps = MAP.lights.filter((l) => !l.spot);
   let power = 1; // 0 = power cut (start menu event), 1 = normal
+  // Power of each wing (in-game power cuts). The green exit-porch lamps run on
+  // the emergency supply and never go out.
+  const wingPower = {};
+  for (const w of MAP.wings) wingPower[w.id] = 1;
+  const lampWing = new Map(lamps.map((l) => [l, l.noFixture ? null : wingAt(l.x).id]));
+  const lampPower = (l) => power * (lampWing.get(l) ? wingPower[lampWing.get(l)] : 1);
+  function applyShades() {
+    const base = MATERIAL_DEFS.lamp.emissiveIntensity ?? 1;
+    materials.lamp.emissiveIntensity = base * Math.max(0.02, power);
+    for (const [w, m] of Object.entries(wingShades)) m.emissiveIntensity = base * Math.max(0.02, power * wingPower[w]);
+  }
   const pool = [];
   const sortBuf = lamps.map((lamp) => ({ lamp, score: 0 }));
 
@@ -171,7 +190,7 @@ export function createWorld(canvas) {
     for (const slot of free) slot.lamp = null;
     const k = Math.min(1, dt * 6);
     for (const slot of pool) {
-      const target = slot.lamp ? slot.lamp.intensity * power : 0;
+      const target = slot.lamp ? slot.lamp.intensity * lampPower(slot.lamp) : 0;
       slot.light.intensity += (target - slot.light.intensity) * k;
     }
   }
@@ -214,10 +233,18 @@ export function createWorld(canvas) {
     /** Mains power for the lamps: 0 = power cut, 1 = normal (changes show at once). */
     setPower(k) {
       power = k;
-      for (const l of spots) l.intensity = l.userData.baseIntensity * k;
-      // The glowing lamp shades go dark too.
-      materials.lamp.emissiveIntensity = (MATERIAL_DEFS.lamp.emissiveIntensity ?? 1) * Math.max(0.02, k);
-      for (const slot of pool) if (slot.lamp) slot.light.intensity = slot.lamp.intensity * k;
+      this.applyPower();
+    },
+    /** Power of one wing: 0 = cut, 1 = normal, in between = flickering (changes show at once). */
+    setWingPower(id, k) {
+      if (wingPower[id] === k) return;
+      wingPower[id] = k;
+      this.applyPower();
+    },
+    applyPower() {
+      for (const l of spots) l.intensity = l.userData.baseIntensity * power * wingPower[l.userData.wing];
+      applyShades(); // the glowing lamp shades go dark too
+      for (const slot of pool) if (slot.lamp) slot.light.intensity = slot.lamp.intensity * lampPower(slot.lamp);
     },
     /**
      * Graphics quality from the player's settings: { pixelRatio, shadows }.

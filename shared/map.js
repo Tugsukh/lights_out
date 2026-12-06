@@ -15,6 +15,7 @@
  *   invisible = solid, but not drawn (collision filler inside furniture)
  *   seeThrough = solid, but does not block line of sight (railings)
  *   lobbyHidden = everything above the ground floor (ceilings, upper storey)
+ *   wing = lamp shades only: the wing whose power they follow
  *   menu = id of the start-menu item this box belongs to (the object glows when
  *          its menu word is hovered, see client/menu.js)
  *
@@ -773,6 +774,44 @@ box(43.2, 0, 13.65, 1.1, 1.1, 1.1, 'fabric', { color: 0x2f5aa8 }); // stack of g
 for (const x of [42.95, 43.65]) locker(x, 17.15, 'n', 'Equipment room');
 
 /* ================================================================== */
+/* Wings and fuse boxes (power cuts)                                  */
+/* ================================================================== */
+
+/**
+ * During the seeking phase the power fails in one wing at a time (server/game.js).
+ * A wing is a strip of the map along x (every level: tunnel and first floor too).
+ * Each wing has a fuse box on a wall where a hider can bring the power back early.
+ *   fuse = centre of the box's front face (y = its middle); face = the way it faces
+ */
+export const WINGS = [
+  { id: 'west', name: 'West wing', x0: -Infinity, x1: 13.5, fuse: { x: 8.195, y: 1.3, z: 19.0, face: [1, 0], room: 'Cafeteria' } },
+  { id: 'centre', name: 'Old building', x0: 13.5, x1: OLD_W, fuse: { x: 23.8, y: 1.4, z: 17.7, face: [-1, 0], room: 'Entrance hall' } },
+  { id: 'east', name: 'East wing', x0: OLD_W, x1: Infinity, fuse: { x: EAST + 0.12, y: 1.3, z: 20.0, face: [1, 0], room: 'Gym' } },
+];
+
+/** The wing a point lies in. */
+export function wingAt(x) {
+  return WINGS.find((w) => x >= w.x0 && x < w.x1) || WINGS[0];
+}
+
+/** The spot in front of a fuse box, where a hider stands to fix it. */
+export function fuseFront(w) {
+  return { x: w.fuse.x + w.fuse.face[0] * 0.7, z: w.fuse.z + w.fuse.face[1] * 0.7 };
+}
+
+// West and east fuse boxes (the old building's box is the one in the entrance hall,
+// see "Entrance hall" above): a grey cabinet with a cable up to the ceiling.
+for (const w of WINGS) {
+  if (w.id === 'centre') continue;
+  const f = w.fuse;
+  const along = f.face[0] !== 0; // on a wall that runs along z
+  const cx = f.x - f.face[0] * 0.06; // the box is 0.12 deep, its back on the wall
+  const cz = f.z - f.face[1] * 0.06;
+  box(cx, f.y - 0.4, cz, along ? 0.12 : 0.6, 0.8, along ? 0.6 : 0.12, 'metal', { noCollide: true, color: 0x6f7780 });
+  box(cx, f.y + 0.4, cz, 0.06, (w.id === 'east' ? TOP : GH) - f.y - 0.4, 0.06, 'metal', { noCollide: true, color: 0x55595e });
+}
+
+/* ================================================================== */
 /* Lights                                                             */
 /* ================================================================== */
 
@@ -836,11 +875,11 @@ for (const l of LIGHTS) {
   if (l.spot || l.noFixture) continue;
   const ceil = l.ceil ?? (l.upper ? 6.0 : GH);
   box(l.x, l.y + 0.05, l.z, 0.03, ceil - l.y - 0.05, 0.03, 'plain', { color: 0x222222, noCollide: true, lobbyHidden: l.upper || ceil > GH });
-  box(l.x, l.y - 0.08, l.z, 0.5, 0.12, 0.5, 'lamp', { noCollide: true, lobbyHidden: !!l.upper || ceil > GH });
+  box(l.x, l.y - 0.08, l.z, 0.5, 0.12, 0.5, 'lamp', { noCollide: true, lobbyHidden: !!l.upper || ceil > GH, wing: wingAt(l.x).id });
 }
 for (const l of LIGHTS.filter((l) => l.spot)) {
   box(l.x, l.y + 0.1, l.z, 0.03, 0.3, 0.03, 'plain', { color: 0x222222, noCollide: true, lobbyHidden: true });
-  box(l.x, l.y - 0.1, l.z, 0.9, 0.2, 0.9, 'lamp', { noCollide: true, lobbyHidden: true });
+  box(l.x, l.y - 0.1, l.z, 0.9, 0.2, 0.9, 'lamp', { noCollide: true, lobbyHidden: true, wing: wingAt(l.x).id });
 }
 
 /* ================================================================== */
@@ -918,6 +957,7 @@ export const MAP = {
   exits: EXITS,
   hideables: HIDEABLES,
   noteSpots: NOTE_SPOTS,
+  wings: WINGS,
 };
 
 /** Spawn position for the n-th player: a 4 x 2 grid around the spawn point. */

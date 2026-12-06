@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { CONFIG } from '/shared/config.js';
 import { EXITS } from '/shared/map.js';
+import { hasLineOfSight } from '/shared/physics.js';
 import { createPlayerState, movePlayer, raycast, overlapsAny } from '/shared/physics.js';
 import { createNet } from './net.js';
 import { createInput, requestPointerLock } from './input.js';
@@ -29,6 +30,8 @@ import { createFlashlights } from './flashlight.js';
 import { createStations } from './stations.js';
 import { createTaskUi } from './taskui.js';
 import { createAudio } from './audio.js';
+import { createPower } from './power.js';
+import { createJumpscare } from './jumpscare.js';
 import { createMenu } from './menu.js';
 import { createCctv } from './cctv.js';
 import { createFeed, LOOKS } from './feed.js';
@@ -101,6 +104,8 @@ export class ClientGame {
       },
     });
     this.feed = createFeed(this.world.renderer);
+    this.power = createPower({ scene: this.world.scene, world: this.world, audio: this.audio });
+    this.scare = createJumpscare({ camera: this.world.camera, carryLight: this.world.carryLight, feed: this.feed, audio: this.audio });
     this.cctv = createCctv(this.feed);
     this.cctv.setLabel('CAM 1 · ENTRANCE HALL');
     // Camera look of the start menu: from the settings, or ?look=vhs|thermal|nightvision in the address (for trying).
@@ -269,6 +274,7 @@ export class ClientGame {
     this.personal = s;
     this.controls.pointerSpeed = PC.mouseSensitivity * s.sensitivity;
     this.audio.setVolume(s.volume);
+    this.audio.setMusicVolume(s.music);
     if (qualityChanged) {
       // Auto starts on High and steps down by itself (see updateAutoQuality).
       this.autoLevel = 0;
@@ -435,7 +441,7 @@ export class ClientGame {
         break;
       case 'caught':
         if (me) {
-          this.audio.play('caught');
+          this.scare.trigger(this.personal?.scare !== false); // the monster's face (Settings: milder)
           this.hud.alert('CAUGHT', `${e.by} found you. Q / E switch who you watch.`, 'danger', 4000);
           this.taskUi.hide();
         } else {
@@ -528,6 +534,10 @@ export class ClientGame {
       return;
     }
     if (this.self.role !== 'hider') return;
+    if (this.nearFuse && this.phase === 'seeking') {
+      if (!this.power.fixer) this.net.socket.emit('power:fix');
+      return;
+    }
     const st = this.nearStation;
     if (!st) return;
     if (st.state === 'done') this.hud.toast('You already finished this station.', 'info', 1800);
@@ -611,6 +621,7 @@ export class ClientGame {
     s.menuPanel(joined ? null : this.menuPanel);
     this.cctv.show(!joined);
     this.audio.setAmbient(!joined);
+    this.audio.setMusic(true); // the ambience loop (the chase track comes and goes, see updateChase)
     // The camera look runs on the menu, and in the game too unless turned off in Settings.
     this.feed.setInGame(joined);
     this.world.feed = !joined || this.personal?.camFx !== false ? this.feed : null;
@@ -676,11 +687,13 @@ export class ClientGame {
     const renderTime = this.net.now() - CONFIG.net.interpDelayMs;
     this.poses = this.avatars.update(renderTime, dt, this.self.role, this.phase);
     this.updateSpectateTarget();
-    this.updateCamera(dt);
+    if (!this.scare.active) this.updateCamera(dt); // the caught hider's view holds still for the jumpscare
     this.updateLights();
     this.updateWorldObjects(dt);
+    this.updatePower(dt);
     this.updateSound(dt);
     this.updateHud();
+    this.scare.update(dt);
     this.world.render(dt);
   }
 
@@ -874,13 +887,64 @@ export class ClientGame {
     this.stations.updateDoors(dt, { myExit: this.you.exitId, unlockedForMe, open });
   }
 
+  /** Power cuts: lamps, sounds, the fuse box prompt, and a heads-up when a wing goes dark. */
+  updatePower(dt) {
+    const power = this.inRound ? this.lastSnap?.power || null : null;
+    this.power.update(dt, power, this.world.camera.position, performance.now());
+    const dark = this.power.dark;
+    if (dark !== this.lastDark) {
+      if (dark && this.self.status === 'active') {
+        const w = this.power.wing(dark);
+        if (this.self.role === 'hider') this.hud.toast(`Power cut: ${w.name}. Its fuse box is in the ${w.fuse.room}.`, 'danger', 4500);
+        else this.hud.toast(`Power cut: ${w.name}. Fixing the fuses makes noise…`, 'danger', 4000);
+      }
+      this.lastDark = dark;
+    }
+    const hider = this.self.role === 'hider' && this.self.status === 'active' && !this.you.hidden;
+    this.nearFuse = hider && this.inRound ? this.power.fuseAt(this.local) : null;
+  }
+
+  /**
+   * Is the chase on? A hider: the monster can see you, close by and facing
+   * you. The seeker: a hider is in view. It stays on for a few seconds after.
+   */
+  updateChase(t) {
+    const A = CONFIG.audio;
+    let seen = false;
+    const L = this.local;
+    if (this.inRound && this.phase === 'seeking' && this.self.status === 'active' && !this.you.hidden && L) {
+      const myEye = L.y + this.eye;
+      for (const pose of this.poses.values()) {
+        if (pose.st !== 'active' || pose.h) continue;
+        const dx = pose.x - L.x;
+        const dz = pose.z - L.z;
+        const d = Math.hypot(dx, dz);
+        if (d > A.chaseDistance) continue;
+        if (this.self.role === 'hider' && pose.role === 'seeker') {
+          // Its facing (yaw 0 = looking towards -z) must point at you.
+          const facing = (-Math.sin(pose.yaw) * -dx + -Math.cos(pose.yaw) * -dz) / Math.max(d, 0.01);
+          if (d > 2.5 && facing < 0.35) continue;
+        } else if (this.self.role === 'seeker' && pose.role === 'hider') {
+          const f = this.tmpDir;
+          if ((f.x * dx + f.z * dz) / Math.max(d, 0.01) < 0.5) continue; // not in front of you
+        } else continue;
+        if (hasLineOfSight(L.x, myEye, L.z, pose.x, pose.y + (pose.eye || 1.6), pose.z, this.world.occluders)) {
+          seen = true;
+          break;
+        }
+      }
+    }
+    if (seen) this.chaseUntil = t + A.chaseHoldSec;
+    this.audio.setChase(t < (this.chaseUntil || 0) && this.inRound);
+  }
+
   /* ---------------------------------------------------------------- */
   /* Sound                                                            */
   /* ---------------------------------------------------------------- */
 
   updateSound(dt) {
     const cam = this.world.camera;
-    const f = new THREE.Vector3();
+    const f = this.tmpDir; // also used by updateChase (what the seeker is looking at)
     cam.getWorldDirection(f);
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, f.x, f.y, f.z);
 
@@ -915,6 +979,7 @@ export class ClientGame {
       }
     }
     const t = performance.now() / 1000;
+    this.updateChase(t);
     // The monster growls now and then; you hear it from wherever it is (muffled through walls).
     if (this.inRound && this.phase === 'seeking' && t >= (this.nextGrowl || 0)) {
       for (const pose of this.poses.values()) {
@@ -1000,6 +1065,12 @@ export class ClientGame {
     if (this.you.hidden && this.canControl()) {
       hud.setPrompt('Step out');
       hud.setCanUse(true);
+    } else if (this.nearFuse && this.canControl() && this.phase === 'seeking') {
+      const left = (this.power.fixEnds - this.net.now()) / 1000;
+      if (this.power.fixer === this.selfId) hud.setPrompt(`Fixing the fuses… ${Math.max(0, left).toFixed(1)} s · stay here`);
+      else if (this.power.fixer) hud.setPrompt('Someone is fixing the fuses');
+      else hud.setPrompt('Fix the fuses (noisy!)');
+      hud.setCanUse(!this.power.fixer);
     } else if (cab && this.canControl() && (role === 'hider' || this.phase === 'seeking')) {
       hud.setPrompt(role === 'seeker' ? `Search the ${what(cab.kind)}` : `Hide in the ${what(cab.kind)}`);
       hud.setCanUse(true);

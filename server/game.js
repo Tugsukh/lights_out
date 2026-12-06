@@ -9,7 +9,7 @@
  */
 
 import { CONFIG, PLAYER_COLORS, SETTING_DEFS, SEEKER_MODES, defaultSettings, sanitizeSettingValue, autoTasksNeeded } from '../shared/config.js';
-import { MAP, STATIONS, EXITS, HIDEABLES, NOTE_SPOTS, SEEKER_SPAWN, spawnSlot } from '../shared/map.js';
+import { MAP, STATIONS, EXITS, HIDEABLES, NOTE_SPOTS, SEEKER_SPAWN, WINGS, fuseFront, spawnSlot } from '../shared/map.js';
 import { pickElements } from './tasks/elements.js';
 import { hasLineOfSight, eyeHeight } from '../shared/physics.js';
 import { applyMove } from './movement.js';
@@ -19,6 +19,7 @@ const round3 = (v) => Math.round(v * 1000) / 1000;
 const STATION_BY_ID = new Map(STATIONS.map((s) => [s.id, s]));
 const HIDEABLE_BY_ID = new Map(HIDEABLES.map((h) => [h.id, h]));
 const EXIT_BY_ID = new Map(EXITS.map((e) => [e.id, e]));
+const WING_BY_ID = new Map(WINGS.map((w) => [w.id, w]));
 
 /** The spot in front of a cabinet's door, where a player stands to use it. */
 export function hideFront(h) {
@@ -442,6 +443,7 @@ export class Game {
       stations: this.assignStations(rng),
       rng,
       left: [], // end-screen rows of players who left mid-round
+      power: { wing: null, until: 0, nextAt: 0, last: null, fixer: null, fixEnds: 0 }, // power cuts, see updatePower()
       result: null,
     };
     let slot = 0;
@@ -728,6 +730,62 @@ export class Game {
   }
 
   /* ------------------------------------------------------------------ */
+  /* Power cuts                                                         */
+  /* ------------------------------------------------------------------ */
+
+  /**
+   * Every so often one wing goes dark for a while. A hider can bring it back
+   * early at that wing's fuse box: it takes a few seconds of standing there,
+   * and everyone hears the clanking (the clients play it from the snapshot).
+   */
+  updatePower(now) {
+    const pw = this.round.power;
+    const C = CONFIG.power;
+    if (!pw.wing) {
+      if (now < pw.nextAt) return;
+      // Cut a wing, never the same one twice in a row.
+      const choices = WINGS.filter((w) => w.id !== pw.last);
+      pw.wing = choices[Math.floor(this.round.rng() * choices.length)].id;
+      pw.until = now + C.outageSec * 1000;
+      pw.fixer = null;
+      return;
+    }
+    if (pw.fixer) {
+      const p = this.players.get(pw.fixer);
+      if (!p || !this.canFix(p, WING_BY_ID.get(pw.wing))) pw.fixer = null; // walked off, hid, got caught...
+      else if (now >= pw.fixEnds) return this.restorePower(now, p);
+    }
+    if (now >= pw.until) this.restorePower(now, null);
+  }
+
+  restorePower(now, by) {
+    const pw = this.round.power;
+    pw.last = pw.wing;
+    pw.wing = null;
+    pw.fixer = null;
+    const C = CONFIG.power;
+    pw.nextAt = now + (C.intervalSec + (this.round.rng() * 2 - 1) * C.jitterSec) * 1000;
+    if (by) this.emitAll('toast', { text: `${by.name} fixed the fuses`, kind: 'ok' });
+  }
+
+  /** A hider who can work the fuse box of wing w right now. */
+  canFix(p, w) {
+    if (!w || p.role !== 'hider' || p.status !== 'active' || p.hidden || p.taskOpen) return false;
+    const f = fuseFront(w);
+    return Math.hypot(p.x - f.x, p.z - f.z) <= CONFIG.power.fixDistance && Math.abs(p.y - (w.fuse.y - 1.3)) < 1;
+  }
+
+  /** A hider pressed E at the fuse box of the dark wing. */
+  fixPower(id, now = Date.now()) {
+    const p = this.players.get(id);
+    const pw = this.round?.power;
+    if (!p || !pw?.wing || this.phase !== 'seeking' || pw.fixer) return;
+    if (!this.canFix(p, WING_BY_ID.get(pw.wing))) return this.emitTo(id, 'task:denied', { text: 'Stand right at the fuse box.' });
+    pw.fixer = p.id;
+    pw.fixEnds = now + CONFIG.power.fixSec * 1000;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Tick                                                               */
   /* ------------------------------------------------------------------ */
 
@@ -737,9 +795,11 @@ export class Game {
     if (!r) return;
     if (this.phase === 'hiding' && now >= r.hideEndsAt) {
       this.phase = 'seeking';
+      r.power.nextAt = now + CONFIG.power.firstCutSec * 1000;
       this.broadcastState();
       this.emitAll('round:event', { kind: 'seek' });
     }
+    if (this.phase === 'seeking') this.updatePower(now);
     if (this.inRound && now >= r.endsAt) {
       const s = this.score();
       if (s.escaped >= s.need) this.endRound('hiders', 'escaped', now);
@@ -783,6 +843,9 @@ export class Game {
         e: p.unlocked ? EXITS.findIndex((x) => x.id === p.exitId) : -1, // which exit door opens for them
       });
     }
-    return { t: now, phase: this.phase, round: this.roundInfo(), players };
+    const pw = this.inRound ? this.round.power : null;
+    // Power: the dark wing (or null), and who is fixing it until when.
+    const power = pw?.wing ? { w: pw.wing, f: pw.fixer, fe: pw.fixer ? pw.fixEnds : 0 } : null;
+    return { t: now, phase: this.phase, round: this.roundInfo(), players, power };
   }
 }

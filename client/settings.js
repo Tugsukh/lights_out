@@ -29,7 +29,8 @@ export const QUALITY_STEPS = ['high', 'medium', 'low']; // what Auto steps throu
 export const AUTO_QUALITY = { minFps: 48, windowSec: 4, graceSec: 3 };
 
 // camFx: the camera look (lens, colour grade, grain) also covers the game, not only the start menu.
-const DEFAULTS = { sensitivity: 1.0, volume: 0.8, quality: 'auto', rawMouse: true, showFps: false, look: 'thermal', camFx: true };
+// music: music volume on top of the main volume. scare: the full jumpscare when caught (off = milder).
+const DEFAULTS = { sensitivity: 1.0, volume: 0.8, music: 0.7, quality: 'auto', rawMouse: true, showFps: false, look: 'thermal', camFx: true, scare: true };
 
 export function loadSettings() {
   try {
@@ -38,6 +39,9 @@ export function loadSettings() {
     s.sensitivity = Math.min(3, Math.max(0.2, Number(s.sensitivity) || DEFAULTS.sensitivity));
     s.volume = Math.min(1, Math.max(0, Number(s.volume)));
     if (!Number.isFinite(s.volume)) s.volume = DEFAULTS.volume;
+    s.music = Math.min(1, Math.max(0, Number(s.music)));
+    if (!Number.isFinite(s.music)) s.music = DEFAULTS.music;
+    s.scare = s.scare !== false;
     if (!QUALITY[s.quality]) s.quality = DEFAULTS.quality;
     s.rawMouse = s.rawMouse !== false;
     s.showFps = !!s.showFps;

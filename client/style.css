@@ -519,3 +519,21 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   font: 600 13px/1 ui-monospace, Consolas, monospace; letter-spacing: 0.2em; text-transform: uppercase;
   color: rgba(220, 230, 220, 0.55);
 }
+
+/* Jumpscare flash (client/jumpscare.js): red flash then black, or a dim red pulse (mild). */
+.scare-flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 40; }
+.scare-flash.full { animation: scare-full 1.4s ease-out forwards; }
+.scare-flash.mild { animation: scare-mild 0.7s ease-out forwards; }
+@keyframes scare-full {
+  0% { opacity: 0.85; background: #ff2010; }
+  6% { opacity: 0; background: #ff2010; }
+  20% { opacity: 0.25; background: #500000; }
+  30% { opacity: 0; background: #500000; }
+  80% { opacity: 0; background: #000; }
+  88% { opacity: 1; background: #000; }
+  100% { opacity: 0; background: #000; }
+}
+@keyframes scare-mild {
+  0% { opacity: 0.45; background: radial-gradient(circle, transparent 30%, #6a0000 100%); }
+  100% { opacity: 0; background: radial-gradient(circle, transparent 30%, #6a0000 100%); }
+}

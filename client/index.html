@@ -25,6 +25,7 @@
   <div id="stats" class="stats hidden"></div>
 
   <!-- ======================= HUD (in game) ======================= -->
+  <div id="scare-flash" class="scare-flash"></div>
   <div id="hud" class="layer hidden">
     <div id="vignette" class="vignette"></div>
     <!-- Inside a locker / wardrobe: you peek out through the slits (client/game.js onHiddenChanged) -->
@@ -161,8 +162,10 @@
       <div class="tab-page hidden" data-page="sound">
         <div class="settings">
           <div class="setting-row"><label for="set-volume">Volume</label><input id="set-volume" type="range" min="0" max="1" step="0.05"><span id="set-volume-value" class="setting-value"></span></div>
+          <div class="setting-row"><label for="set-music">Music</label><input id="set-music" type="range" min="0" max="1" step="0.05"><span id="set-music-value" class="setting-value"></span></div>
+          <div class="setting-row"><label for="set-scare">Jumpscare</label><label class="check"><input id="set-scare" type="checkbox"> full scare when you are caught</label><span></span></div>
         </div>
-        <p class="note">Press <kbd>M</kbd> in game to mute and unmute.</p>
+        <p class="note">Press <kbd>M</kbd> in game to mute and unmute. With the jumpscare off, being caught only gives a short glitch and a growl.</p>
       </div>
       <p class="note subtle">Saved in this browser. They only change things on this screen.</p>
       <div class="btn-row"><button type="button" class="btn btn-ghost" data-menu-back>Back</button></div>

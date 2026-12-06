@@ -93,6 +93,7 @@ export function createServer() {
     socket.on('hide:enter', (m) => game.enterHide(socket.id, m));
     socket.on('hide:exit', () => game.exitHide(socket.id));
     socket.on('hide:search', (m) => game.searchHide(socket.id, m));
+    socket.on('power:fix', () => game.fixPower(socket.id));
 
     // Clock synchronisation: the client measures the round trip and the offset
     // between its clock and the server's, so it can interpolate remote players.

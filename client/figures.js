@@ -15,7 +15,8 @@
  *   root         the THREE.Group to add to the scene (origin = between the feet)
  *   height       top of the head when standing (for the name tag)
  *   eye(crouch)  eye height, standing or crouching (for the flashlight)
- *   pose({ speed, crouch, dt, t })   animate one frame. speed in m/s.
+ *   pose({ speed, crouch, dt, t, jawOpen })   animate one frame. speed in m/s;
+ *                     jawOpen (radians) holds the monster's jaw open.
  *   setColor(hex), dispose()
  * Used by avatars.js (other players) and menu.js (the figure on the start screen).
  */
@@ -303,7 +304,7 @@ export function makeMonster() {
     eyes,
     materials: { skin, eyeMat, glowMat },
     setColor() {}, // the monster has no player colour
-    pose({ speed = 0, crouch = false, dt = 1 / 60, t = 0 }) {
+    pose({ speed = 0, crouch = false, dt = 1 / 60, t = 0, jawOpen = null }) {
       const k = Math.min(1, dt * 8);
       crouchK = ease(crouchK, crouch ? 1 : 0, Math.min(1, dt * 6));
       const moving = Math.min(1, speed / 1.0);
@@ -345,7 +346,8 @@ export function makeMonster() {
       head.rotation.x = ease(head.rotation.x, -bodyPitch - 0.12 + twitch.x * 0.4, settle);
       head.rotation.y = ease(head.rotation.y, twitch.y * (moving > 0.3 ? 0.5 : 1), settle);
       head.rotation.z = ease(head.rotation.z, twitch.z * 0.5, settle);
-      jaw.rotation.x = -(0.35 + Math.max(0, Math.sin(t * 2.3)) * 0.25); // hanging open, slow hungry breaths
+      // Hanging open, slow hungry breaths (or wide open: jawOpen, for the jumpscare).
+      jaw.rotation.x = jawOpen != null ? -jawOpen : -(0.35 + Math.max(0, Math.sin(t * 2.3)) * 0.25);
       ribcage.scale.z = 0.78 + Math.sin(t * 2.3) * 0.03;
     },
     dispose() {

@@ -107,6 +107,16 @@ export const CONFIG = {
     minSeekSec: 30, // the hiding phase is shortened if it would leave less seeking time than this
   },
 
+  power: {
+    // During the seeking phase the power fails in one wing at a time (see WINGS in shared/map.js).
+    firstCutSec: 30, // seconds into the seeking phase before the first cut
+    intervalSec: 70, // average time from one cut to the next
+    jitterSec: 15, // +/- this much at random
+    outageSec: 25, // how long a wing stays dark if nobody fixes it
+    fixSec: 4, // a hider standing at the wing's fuse box brings the power back after this long (noisy!)
+    fixDistance: 1.4, // how close to the front of the fuse box a hider must stay while fixing
+  },
+
   audio: {
     heartbeatDistance: 8, // hiders hear their heart when the seeker is this close
     heartbeatIntervalFar: 1.0, // seconds between beats at heartbeatDistance
@@ -117,6 +127,8 @@ export const CONFIG = {
       ownGain: 0.35, // your own footsteps are quieter than everyone else's
     },
     maxDistance: 30,
+    chaseDistance: 18, // the chase music starts when the monster has line of sight to you within this range
+    chaseHoldSec: 4, // and keeps playing this long after the line of sight breaks
   },
 
   view: {

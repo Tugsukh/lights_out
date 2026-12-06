@@ -245,6 +245,9 @@ export function createScreens(handlers) {
     sensValue: $('set-sensitivity-value'),
     vol: $('set-volume'),
     volValue: $('set-volume-value'),
+    music: $('set-music'),
+    musicValue: $('set-music-value'),
+    scare: $('set-scare'),
     quality: $('set-quality'),
     raw: $('set-raw'),
     fps: $('set-fps'),
@@ -270,6 +273,15 @@ export function createScreens(handlers) {
   set.vol.addEventListener('input', () => {
     current.volume = Number(set.vol.value);
     set.volValue.textContent = `${Math.round(current.volume * 100)}%`;
+    changed();
+  });
+  set.music.addEventListener('input', () => {
+    current.music = Number(set.music.value);
+    set.musicValue.textContent = `${Math.round(current.music * 100)}%`;
+    changed();
+  });
+  set.scare.addEventListener('change', () => {
+    current.scare = set.scare.checked;
     changed();
   });
   for (const [id, q] of Object.entries(QUALITY)) {
@@ -438,6 +450,9 @@ export function createScreens(handlers) {
       set.sensValue.textContent = Number(s.sensitivity).toFixed(2);
       set.vol.value = s.volume;
       set.volValue.textContent = `${Math.round(s.volume * 100)}%`;
+      set.music.value = s.music;
+      set.musicValue.textContent = `${Math.round(s.music * 100)}%`;
+      set.scare.checked = s.scare !== false;
       for (const [id, radio] of Object.entries(set.radios)) radio.checked = id === s.quality;
       set.raw.checked = !!s.rawMouse;
       set.fps.checked = !!s.showFps;

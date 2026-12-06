@@ -79,11 +79,17 @@ Good to know:
 4. **Seeking phase:** the seeker is a tall, starved monster with burning eyes; its light beam comes
    out of its eyes (others see it). It growls now and then, and its heavy steps carry. Clicking tags a
    hider who is within about 1.5 m, in front of the seeker and in plain sight; the server checks all of it.
-   Caught hiders become spectators and can switch between the remaining players.
+   Being caught is a jumpscare: the monster's face lunges into the camera with a scream (Settings →
+   Sound → **Jumpscare** off makes it a short glitch and a growl). Caught hiders become spectators and can switch between the remaining players.
    - **Lockers and wardrobes:** a hider presses **E** at a locker (corridors, gym, labs) or a
      wardrobe (upstairs) to step inside and peek out through the slits, for as long as they like.
      A plain click cannot catch them, but the seeker can press **E** to yank a door open: whoever
      is inside is caught. Empty: "Empty."
+   - **Power cuts:** about 30 s into the seeking and then roughly every 70 s, the power fails in
+     one wing (west wing, the old building in the middle, or the east wing): its lamps flicker and
+     die for 25 s. Each wing has a fuse box (cafeteria, entrance hall, gym; a red blinking lamp
+     shows which one is dead). A hider who stands at it and presses **E** brings the power back
+     after 4 s, but the clanking can be heard across the building, and walking off cancels it.
    - **Crawl spaces:** low ducts and holes (cloakroom ↔ chemical store, restroom stall ↔ gym,
      under the bleachers) fit a crouching player. Everyone can use them, but the monster crawls
      on all fours and is much slower there.
@@ -115,12 +121,16 @@ Good to know:
 Use **C** to crouch: Ctrl+W closes the browser tab and a web page cannot stop that.
 
 Hiders hear a heartbeat (and the screen edges pulse red) when the seeker is within about 8 m.
-Footsteps are positional; crouching is almost silent, sprinting is loud. Name tags of hiders
+Footsteps are positional (wooden in the gym and upstairs); crouching is almost silent, sprinting is
+loud. Sounds behind walls are muffled. A quiet ambience track plays all the time; the **chase music**
+starts when the monster can see you (close by, facing you, nothing in between) and fades a few seconds
+after you break its line of sight. The seeker hears it while a hider is in view. Name tags of hiders
 are hidden from the seeker.
 
 ### Personal settings (start menu → Settings)
 
-Mouse sensitivity, raw mouse input, volume, graphics quality and an FPS counter. They are saved
+Mouse sensitivity, raw mouse input, volume, music volume, the jumpscare, graphics quality and an
+FPS counter. They are saved
 in your browser and only affect your screen.
 
 - **Graphics: Auto** (default) starts on High and steps down by itself if the picture stays
@@ -195,7 +205,10 @@ client/
   stations.js     task stations, element notes, the exit doors, locker and wardrobe doors
   taskui.js       the task window; loads client/tasks/*
   tasks/          one file per task type (the client half)
-  audio.js        Web Audio: footsteps, monster growls, heartbeat, UI sounds (all synthesised)
+  audio.js        Web Audio: sound files, music + chase crossfade, positional sound, synthesised UI sounds
+  audio/          the sound files (OGG, CC0, see audio/CREDITS.md)
+  power.js        power cuts on the client: lamp flicker per wing, fuse box lamps and sounds
+  jumpscare.js    the catch jumpscare (the monster's face in front of the camera)
   hud.js, screens.js   HUD and menus
 shared/
   config.js       ALL tunable constants (speeds, distances, timers, rates, lighting)
@@ -265,7 +278,8 @@ Everything adjustable is in `shared/config.js`, for example:
 - `tasks.useDistance`, `tasks.allowDuringHiding`; `autoTasksNeeded()` for the Auto task count
 - `player.seekerCrouchFactor`: how slowly the monster crawls (0.55 = 55 % of the hiders' crouch speed)
 - `hide.useDistance`, `hide.searchCooldownMs`: lockers and wardrobes
-- `audio.heartbeatDistance`, footstep loudness per stance
+- `audio.heartbeatDistance`, footstep loudness per stance, `audio.chaseDistance` / `chaseHoldSec`
+- `power.*`: when the power cuts start, how often, how long, how long a fix takes
 - `view.*`: brightness (`exposure`), fog, flashlight strength, shadows (turn
   `flashlightShadows` / `spotShadows` off on slow PCs)
 - `net.interpDelayMs`, `server.tickRate`: networking
@@ -274,6 +288,12 @@ Everything adjustable is in `shared/config.js`, for example:
 The map is plain data in `shared/map.js` (boxes, lights, stations, exits, lockers); both
 server and client read it, so collision and visuals always match. Box flags: `noCollide`
 (looks only), `occludeOnly` (walk through, blocks sight, e.g. the curtains), `seeThrough`.
+
+## Sound credits
+
+All music and sound effects are CC0 (public domain): ambience and chase music and the creature sounds
+from OpenGameArt.org, footsteps, impacts and doors from Kenney.nl. Details per file:
+[client/audio/CREDITS.md](client/audio/CREDITS.md).
 
 ## Tests
 
