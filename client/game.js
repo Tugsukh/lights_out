@@ -172,6 +172,7 @@ export class ClientGame {
     this.camLook = new THREE.Vector3();
     this.tmpDir = new THREE.Vector3();
 
+    this.setupFullscreen();
     this.bindNet();
     this.bindControls();
     this.refreshUi(); // apply the initial overlays and start the menu (with its intro)
@@ -632,6 +633,44 @@ export class ClientGame {
     this.refreshUi();
   }
 
+  /** The full-screen button: shown wherever the browser supports full screen (not on iPhones). */
+  setupFullscreen() {
+    const btn = document.getElementById('fs-btn');
+    const el = document.documentElement;
+    const request = el.requestFullscreen || el.webkitRequestFullscreen;
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    const current = () => document.fullscreenElement || document.webkitFullscreenElement;
+    this.fullscreenSupported = !!request && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? true);
+    if (!this.fullscreenSupported) return;
+    const sync = () => {
+      const on = !!current();
+      btn.classList.toggle('on', on);
+      btn.title = on ? 'Leave full screen' : 'Full screen';
+      btn.setAttribute('aria-label', btn.title);
+    };
+    const toggle = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (current()) {
+        exit.call(document)?.catch?.(() => {});
+      } else {
+        const p = request.call(el, { navigationUI: 'hide' });
+        if (!p?.then) return; // old Safari: no promise
+        p.then(() => {
+          // Phones: also turn the picture sideways when the browser allows it.
+          if (this.touchMode) return screen.orientation?.lock?.('landscape');
+        }).catch(() => {
+          if (!current()) this.hud.toast('The browser did not allow full screen here (try F11).', 'info', 2600);
+        });
+      }
+    };
+    // touchstart on phones: it works while the other thumb is on the joystick.
+    btn.addEventListener(this.touchMode ? 'touchstart' : 'click', toggle, { passive: false });
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    sync();
+  }
+
   /** Stop playing: free the mouse (computer) or pause the touch controls (phone). */
   unlock() {
     if (document.pointerLockElement) document.exitPointerLock();
@@ -685,6 +724,9 @@ export class ClientGame {
     s.clickToPlay.show(needClick, this.clickText());
     this.hud.show(joined && !ended && !counting);
     this.hud.setCrosshairVisible(this.canControl());
+    // Full-screen button: everywhere on phones; on a computer only while the mouse is free.
+    document.getElementById('fs-btn').classList.toggle('hidden', !this.fullscreenSupported || (!this.touchMode && this.locked));
+    document.body.classList.toggle('playing', this.locked); // phones: the button moves next to the pause button
   }
 
   clickText() {

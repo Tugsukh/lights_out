@@ -120,6 +120,9 @@ Good to know:
 
 Use **C** to crouch: Ctrl+W closes the browser tab and a web page cannot stop that.
 
+The button with four corners (bottom right on menus and in the lobby) switches full screen on and off
+(F11 also works on a computer).
+
 ### On a phone or tablet
 
 Open the same address in the phone's browser (Chrome on Android works best) and hold the phone
@@ -134,6 +137,7 @@ sideways. Touch controls switch on by themselves:
 | CROUCH | crouch on / off |
 | ◀ | previous player (watching) |
 | Pause button (top left) | stop playing and bring back the lobby (like Esc) |
+| Corner-brackets button (next to pause) | full screen on / off |
 
 On Android the game goes full screen. iPhones keep the browser bar (Safari does not allow full screen
 for pages); older iPhones may play the code-made sounds instead of the music files. Graphics start on

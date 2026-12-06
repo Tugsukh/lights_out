@@ -596,3 +596,20 @@ body.touch .prompt { top: auto; bottom: 64px; }
   }
 }
 body.touch .prompt kbd, body.touch .prompt .key { display: none; }
+
+/* Full-screen button: bottom right on a computer, top left next to the pause button on phones. */
+.fs-btn { position: fixed; right: 14px; bottom: 14px; z-index: 30; width: 40px; height: 40px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.5); cursor: pointer; pointer-events: auto; padding: 0; -webkit-tap-highlight-color: transparent; }
+.fs-btn:hover { border-color: var(--accent); }
+.fs-btn.hidden { display: none; }
+/* The icon: four corner brackets pointing out (enter) or in (leave). */
+.fs-btn::before { content: ""; position: absolute; inset: 10px; background:
+  linear-gradient(#fff, #fff) left top / 7px 2px no-repeat, linear-gradient(#fff, #fff) left top / 2px 7px no-repeat,
+  linear-gradient(#fff, #fff) right top / 7px 2px no-repeat, linear-gradient(#fff, #fff) right top / 2px 7px no-repeat,
+  linear-gradient(#fff, #fff) left bottom / 7px 2px no-repeat, linear-gradient(#fff, #fff) left bottom / 2px 7px no-repeat,
+  linear-gradient(#fff, #fff) right bottom / 7px 2px no-repeat, linear-gradient(#fff, #fff) right bottom / 2px 7px no-repeat; }
+.fs-btn.on::before { background:
+  linear-gradient(#fff, #fff) left 0 top 5px / 7px 2px no-repeat, linear-gradient(#fff, #fff) left 5px top 0 / 2px 7px no-repeat,
+  linear-gradient(#fff, #fff) right 0 top 5px / 7px 2px no-repeat, linear-gradient(#fff, #fff) right 5px top 0 / 2px 7px no-repeat,
+  linear-gradient(#fff, #fff) left 0 bottom 5px / 7px 2px no-repeat, linear-gradient(#fff, #fff) left 5px bottom 0 / 2px 7px no-repeat,
+  linear-gradient(#fff, #fff) right 0 bottom 5px / 7px 2px no-repeat, linear-gradient(#fff, #fff) right 5px bottom 0 / 2px 7px no-repeat; }
+body.touch.playing .fs-btn { right: auto; bottom: auto; left: calc(max(12px, env(safe-area-inset-left)) + 52px); top: calc(max(10px, env(safe-area-inset-top)) + 40px); width: 42px; height: 42px; border-radius: 50%; background: rgba(0, 0, 0, 0.45); }
