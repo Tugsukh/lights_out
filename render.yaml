@@ -3,8 +3,9 @@
 # Every push to main redeploys automatically.
 services:
   - type: web
-    name: lights-out
+    name: lights-out-sg
     runtime: node
+    region: singapore # closest Render region to Mongolia / East Asia: lower ping
     plan: free # sleeps after ~15 min without players; the first visit then takes about a minute
     buildCommand: npm ci --omit=dev
     startCommand: npm start # the server listens on the PORT Render gives it

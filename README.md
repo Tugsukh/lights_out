@@ -162,7 +162,7 @@ in your browser and only affect your screen.
   choppy for a few seconds. **Low** = no shadows, fewer pixels and fewer lamps lit at once, for
   laptops with integrated graphics. Only the lamps nearest to you are lit (4 / 6 / 8 by level).
 - **Raw mouse input** skips the operating system's mouse acceleration (more direct aiming).
-- **Camera look**: Thermal (default), Night vision or VHS tape. It covers the start menu and the
+- **Camera look**: VHS tape (default), Thermal or Night vision. It covers the start menu and the
   game (lens warp, colour grade, scanlines, grain; a little softer and brighter while playing, and the
   picture tears when the monster is close). **Camera look in game** turns it off for a plain picture
   or a few more frames per second. To try a look without saving it, add `?look=nightvision` (or

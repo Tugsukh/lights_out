@@ -95,7 +95,7 @@ export function createMenu({ scene, camera, canvas, onOpen, onHover, onCamera, o
   let power = 1;
   let walker = null; // { start, steps } while running
   let menuTime = 0;
-  let look = 'thermal';
+  let look = 'vhs';
   let forced = null; // an event asked for by trigger()
   let flickerAt = 4; // seconds until the next flicker of OUT
   let flickerUntil = 0;

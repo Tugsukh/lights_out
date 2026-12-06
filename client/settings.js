@@ -32,7 +32,7 @@ export const QUALITY_TOUCH = {
   high: { label: 'High', pixelRatio: 2.0, shadows: true, allShadows: false, lamps: 6 },
 };
 /** Camera looks of the start menu and the game (the shader grades are in feed.js). */
-export const LOOK_CHOICES = { thermal: 'Thermal', nightvision: 'Night vision', vhs: 'VHS tape' };
+export const LOOK_CHOICES = { vhs: 'VHS tape', thermal: 'Thermal', nightvision: 'Night vision' };
 
 export const QUALITY_STEPS = ['high', 'medium', 'low']; // what Auto steps through
 
@@ -41,7 +41,9 @@ export const AUTO_QUALITY = { minFps: 48, windowSec: 4, graceSec: 3 };
 
 // camFx: the camera look (lens, colour grade, grain) also covers the game, not only the start menu.
 // music: music volume on top of the main volume. scare: the full jumpscare when caught (off = milder).
-const DEFAULTS = { sensitivity: 1.0, volume: 0.8, music: 0.7, quality: 'auto', rawMouse: true, showFps: false, look: 'thermal', camFx: true, scare: true };
+const DEFAULTS = { sensitivity: 1.0, volume: 0.8, music: 0.7, quality: 'auto', rawMouse: true, showFps: false, look: 'vhs', camFx: true, scare: true };
+// Bumped when the default camera look changes: saved settings from before switch to the new default once.
+const LOOK_DEFAULT_VERSION = 2; // 2: VHS tape became the default (was Thermal)
 
 export function loadSettings(touch = false) {
   try {
@@ -58,7 +60,8 @@ export function loadSettings(touch = false) {
     s.rawMouse = s.rawMouse !== false;
     s.showFps = !!s.showFps;
     s.camFx = s.camFx !== false;
-    if (!LOOK_CHOICES[s.look]) s.look = DEFAULTS.look;
+    if (!LOOK_CHOICES[s.look] || (saved.lookVersion || 1) < LOOK_DEFAULT_VERSION) s.look = DEFAULTS.look;
+    s.lookVersion = LOOK_DEFAULT_VERSION;
     return s;
   } catch {
     return { ...DEFAULTS, camFx: !touch };

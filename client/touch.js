@@ -18,6 +18,11 @@
 const JOY_RADIUS = 60; // px the stick can move from its centre
 const SPRINT_AT = 0.92; // pushed this far out = sprint
 const DEADZONE = 0.18;
+// Look acceleration: a drag faster than LOOK_ACCEL_FROM px/ms turns more per pixel,
+// up to 1 + LOOK_ACCEL * LOOK_ACCEL_MAX_SPEED times (2.2x) for a quick swipe.
+const LOOK_ACCEL = 0.8;
+const LOOK_ACCEL_FROM = 0.15;
+const LOOK_ACCEL_MAX_SPEED = 1.5;
 
 export function isTouchDevice() {
   const forced = new URLSearchParams(location.search).get('touch');
@@ -46,6 +51,7 @@ export function createTouch(handlers) {
   let lookId = null; // touch identifier dragging the view
   let lookX = 0;
   let lookY = 0;
+  let lookT = 0; // time of the last look move (ms), for the drag speed
 
   function setStick(dx, dy) {
     const d = Math.hypot(dx, dy);
@@ -91,6 +97,7 @@ export function createTouch(handlers) {
         lookId = t.identifier;
         lookX = t.clientX;
         lookY = t.clientY;
+        lookT = e.timeStamp;
       }
     }
   }, { passive: false });
@@ -99,9 +106,16 @@ export function createTouch(handlers) {
     for (const t of e.changedTouches) {
       if (t.identifier === joyId) setStick(t.clientX - joyX, t.clientY - joyY);
       else if (t.identifier === lookId) {
-        handlers.look(t.clientX - lookX, t.clientY - lookY);
+        const dx = t.clientX - lookX;
+        const dy = t.clientY - lookY;
+        // Look acceleration: slow drags aim finely, quick swipes turn further.
+        const dt = Math.max(4, e.timeStamp - lookT);
+        const speed = Math.hypot(dx, dy) / dt; // px per ms
+        const accel = 1 + LOOK_ACCEL * Math.min(LOOK_ACCEL_MAX_SPEED, Math.max(0, speed - LOOK_ACCEL_FROM));
+        handlers.look(dx * accel, dy * accel);
         lookX = t.clientX;
         lookY = t.clientY;
+        lookT = e.timeStamp;
       }
     }
   }, { passive: false });

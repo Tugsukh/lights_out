@@ -684,7 +684,7 @@ export class ClientGame {
   /** Touch drag on the right half of the screen: turn and look up / down. */
   touchLook(dx, dy) {
     if (!this.canControl()) return; // (looking around also works inside a locker)
-    const k = 0.0042 * (this.personal?.sensitivity || 1);
+    const k = 0.0036 * (this.personal?.sensitivity || 1); // a little lower than before: touch.js adds acceleration on quick swipes
     const e = this.euler;
     e.setFromQuaternion(this.world.camera.quaternion, 'YXZ');
     e.y -= dx * k;
