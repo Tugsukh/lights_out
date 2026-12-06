@@ -141,7 +141,8 @@ sideways. Touch controls switch on by themselves:
 
 On Android the game goes full screen. iPhones keep the browser bar (Safari does not allow full screen
 for pages); older iPhones may play the code-made sounds instead of the music files. Graphics start on
-Medium on phones and drop to Low by themselves if needed. Add `?touch=1` (or `?touch=0`) to the
+Medium on phones (sharp, no shadows) and drop to Low by themselves if needed. The camera look is off in
+game on phones by default (it costs a whole extra pass); switch it on in Settings → Graphics. Add `?touch=1` (or `?touch=0`) to the
 address to force the touch controls on (or off), e.g. on a touch-screen laptop.
 
 Hiders hear a heartbeat (and the screen edges pulse red) when the seeker is within about 8 m.

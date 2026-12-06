@@ -163,7 +163,7 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export function createFeed(renderer) {
+export function createFeed(renderer, { resScale = 0.8 } = {}) {
   // Half-float keeps the bright lamps and glowing words above 1.0 until the shader tone-maps them.
   const target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
   const material = new THREE.ShaderMaterial({
@@ -194,7 +194,7 @@ export function createFeed(renderer) {
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const size = new THREE.Vector2();
   let glitch = 0;
-  const RES_SCALE = 0.8; // the scene is drawn a little smaller: the lens blur hides it
+  const RES_SCALE = resScale; // computers: drawn a little smaller (the lens blur hides it); phones: full size, it is already small
   let lookId = 'nightvision';
   let inGame = false;
 

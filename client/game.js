@@ -36,7 +36,7 @@ import { createTouch, isTouchDevice } from './touch.js';
 import { createMenu } from './menu.js';
 import { createCctv } from './cctv.js';
 import { createFeed, LOOKS } from './feed.js';
-import { loadSettings, saveSettings, QUALITY, QUALITY_STEPS, AUTO_QUALITY } from './settings.js';
+import { loadSettings, saveSettings, QUALITY, QUALITY_TOUCH, QUALITY_STEPS, AUTO_QUALITY } from './settings.js';
 
 const round3 = (v) => Math.round(v * 1000) / 1000;
 const PC = CONFIG.player;
@@ -106,7 +106,7 @@ export class ClientGame {
         }
       },
     });
-    this.feed = createFeed(this.world.renderer);
+    this.feed = createFeed(this.world.renderer, { resScale: this.touchMode ? 1 : 0.8 });
     if (this.touchMode) {
       this.touch = createTouch({
         look: (dx, dy) => this.touchLook(dx, dy),
@@ -129,7 +129,7 @@ export class ClientGame {
     this.lookOverride = LOOKS[askedLook] ? askedLook : null;
     if (this.lookOverride) this.setLook(this.lookOverride); // otherwise the saved setting (applyPersonalSettings)
     this.menuPanel = null; // open start-menu panel: 'play' | 'howto' | 'settings' | 'credits' | null
-    this.applyPersonalSettings(loadSettings(), false);
+    this.applyPersonalSettings(loadSettings(this.touchMode), false);
     try {
       this.screens.join.setName(localStorage.getItem('lightsout.name') || '');
     } catch {
@@ -308,7 +308,7 @@ export class ClientGame {
 
   setQualityLevel(id) {
     this.qualityLevel = id;
-    const q = QUALITY[id];
+    const q = (this.touchMode ? QUALITY_TOUCH : QUALITY)[id];
     this.world.setQuality(q);
     this.flash.setRemoteShadows(q.allShadows);
   }

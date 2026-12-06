@@ -20,6 +20,17 @@ export const QUALITY = {
   medium: { label: 'Medium', pixelRatio: 1.0, shadows: true, allShadows: false, lamps: 6 },
   high: { label: 'High', pixelRatio: 1.25, shadows: true, allShadows: true, lamps: 8 },
 };
+/**
+ * The same levels on phones and tablets: their screens pack 2-3 pixels into every
+ * point, so they need a higher pixel ratio to look sharp, and their GPUs pay much
+ * more for shadows and extra lamps. No shadows on Medium / Low.
+ */
+export const QUALITY_TOUCH = {
+  auto: { label: 'Auto' },
+  low: { label: 'Low', pixelRatio: 1.25, shadows: false, allShadows: false, lamps: 3 },
+  medium: { label: 'Medium', pixelRatio: 1.6, shadows: false, allShadows: false, lamps: 5 },
+  high: { label: 'High', pixelRatio: 2.0, shadows: true, allShadows: false, lamps: 6 },
+};
 /** Camera looks of the start menu and the game (the shader grades are in feed.js). */
 export const LOOK_CHOICES = { thermal: 'Thermal', nightvision: 'Night vision', vhs: 'VHS tape' };
 
@@ -32,10 +43,11 @@ export const AUTO_QUALITY = { minFps: 48, windowSec: 4, graceSec: 3 };
 // music: music volume on top of the main volume. scare: the full jumpscare when caught (off = milder).
 const DEFAULTS = { sensitivity: 1.0, volume: 0.8, music: 0.7, quality: 'auto', rawMouse: true, showFps: false, look: 'thermal', camFx: true, scare: true };
 
-export function loadSettings() {
+export function loadSettings(touch = false) {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-    const s = { ...DEFAULTS, ...saved };
+    // Phones: the camera look stays on the start menu but is off in game by default (it costs a full extra pass).
+    const s = { ...DEFAULTS, camFx: !touch, ...saved };
     s.sensitivity = Math.min(3, Math.max(0.2, Number(s.sensitivity) || DEFAULTS.sensitivity));
     s.volume = Math.min(1, Math.max(0, Number(s.volume)));
     if (!Number.isFinite(s.volume)) s.volume = DEFAULTS.volume;
@@ -49,7 +61,7 @@ export function loadSettings() {
     if (!LOOK_CHOICES[s.look]) s.look = DEFAULTS.look;
     return s;
   } catch {
-    return { ...DEFAULTS };
+    return { ...DEFAULTS, camFx: !touch };
   }
 }
 
