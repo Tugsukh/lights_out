@@ -120,6 +120,26 @@ Good to know:
 
 Use **C** to crouch: Ctrl+W closes the browser tab and a web page cannot stop that.
 
+### On a phone or tablet
+
+Open the same address in the phone's browser (Chrome on Android works best) and hold the phone
+sideways. Touch controls switch on by themselves:
+
+| Touch | Action |
+| --- | --- |
+| Left half of the screen | joystick under your thumb; push it all the way out to sprint |
+| Right half of the screen | drag to look around |
+| USE (it names the action: HIDE, OUT, OPEN, FIX) | stations, lockers, fuse boxes; next player when watching |
+| CATCH | catch (seeker) |
+| CROUCH | crouch on / off |
+| ◀ | previous player (watching) |
+| Pause button (top left) | stop playing and bring back the lobby (like Esc) |
+
+On Android the game goes full screen. iPhones keep the browser bar (Safari does not allow full screen
+for pages); older iPhones may play the code-made sounds instead of the music files. Graphics start on
+Medium on phones and drop to Low by themselves if needed. Add `?touch=1` (or `?touch=0`) to the
+address to force the touch controls on (or off), e.g. on a touch-screen laptop.
+
 Hiders hear a heartbeat (and the screen edges pulse red) when the seeker is within about 8 m.
 Footsteps are positional (wooden in the gym and upstairs); crouching is almost silent, sprinting is
 loud. Sounds behind walls are muffled. A quiet ambience track plays all the time; the **chase music**
@@ -209,6 +229,7 @@ client/
   audio/          the sound files (OGG, CC0, see audio/CREDITS.md)
   power.js        power cuts on the client: lamp flicker per wing, fuse box lamps and sounds
   jumpscare.js    the catch jumpscare (the monster's face in front of the camera)
+  touch.js        phone / tablet controls: joystick, drag to look, on-screen buttons
   hud.js, screens.js   HUD and menus
 shared/
   config.js       ALL tunable constants (speeds, distances, timers, rates, lighting)

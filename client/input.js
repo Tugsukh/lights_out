@@ -1,7 +1,7 @@
 /**
  * client/input.js
  * ---------------
- * Keyboard and mouse input.
+ * Keyboard and mouse input (and the phone joystick, see touch.js).
  *
  *   - `axes()` / `sprint` / `crouch` describe the held movement keys.
  *   - One-shot key presses are reported as 'key' events carrying the event.code
@@ -18,6 +18,7 @@
 export function createInput() {
   const keys = new Set();
   const bus = new EventTarget();
+  let touch = null; // on-screen controls (touch.js): { fwd, strafe, sprint, crouch }
 
   const isLocked = () => document.pointerLockElement !== null;
   const isTyping = (e) => {
@@ -56,16 +57,16 @@ export function createInput() {
   return {
     /** Movement intent in the player's own frame: fwd = +1 means "towards where I look". */
     axes() {
-      return {
-        fwd: (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0),
-        strafe: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0),
-      };
+      const fwd = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+      const strafe = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+      if (touch && !fwd && !strafe) return { fwd: touch.fwd, strafe: touch.strafe };
+      return { fwd, strafe };
     },
     get sprint() {
-      return keys.has('ShiftLeft') || keys.has('ShiftRight');
+      return keys.has('ShiftLeft') || keys.has('ShiftRight') || !!touch?.sprint;
     },
     get crouch() {
-      return keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight');
+      return keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight') || !!touch?.crouch;
     },
     /** Subscribe to one-shot key presses: onKey(code, handler). Returns an unsubscribe function. */
     onKey(code, handler) {
@@ -78,6 +79,10 @@ export function createInput() {
     onFire(handler) {
       bus.addEventListener('fire', handler);
       return () => bus.removeEventListener('fire', handler);
+    },
+    /** Phones: read movement from the on-screen joystick too. */
+    setTouch(state) {
+      touch = state;
     },
     get locked() {
       return isLocked();

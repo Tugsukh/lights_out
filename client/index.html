@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Lights Out &mdash; Hide &amp; Seek (LAN)</title>
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="data:,">
@@ -201,6 +203,19 @@
       </div>
     </div>
     <div class="lobby-hint-card">Press <kbd>Esc</kbd> to bring this menu back while walking around.</div>
+  </div>
+
+  <!-- ======================= Touch controls (phones, see touch.js) ======================= -->
+  <div id="touch" class="layer touch-layer hidden">
+    <div id="touch-pad" class="touch-pad"></div>
+    <div id="touch-joy" class="touch-joy hidden"><div id="touch-knob" class="touch-knob"></div></div>
+    <button id="touch-pause" class="touch-btn touch-pause" aria-label="Pause"></button>
+    <div class="touch-buttons">
+      <button id="touch-catch" class="touch-btn touch-catch hidden">CATCH</button>
+      <button id="touch-use" class="touch-btn touch-use">USE</button>
+      <button id="touch-crouch" class="touch-btn touch-crouch">CROUCH</button>
+      <button id="touch-prev" class="touch-btn touch-prev hidden">&#9664;</button>
+    </div>
   </div>
 
   <!-- ======================= Click to (re)join ======================= -->

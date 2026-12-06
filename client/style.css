@@ -537,3 +537,62 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   0% { opacity: 0.45; background: radial-gradient(circle, transparent 30%, #6a0000 100%); }
   100% { opacity: 0; background: radial-gradient(circle, transparent 30%, #6a0000 100%); }
 }
+
+/* ---------------------------------------------------------------- */
+/* Phones and tablets (body.touch, see client/touch.js)              */
+/* ---------------------------------------------------------------- */
+body.touch { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.touch input, body.touch textarea { -webkit-user-select: text; user-select: text; }
+.touch-layer { z-index: 5; }
+.touch-pad { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+.touch-joy { position: absolute; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.28); background: rgba(0, 0, 0, 0.18); pointer-events: none; }
+.touch-joy.sprint { border-color: rgba(245, 207, 58, 0.8); }
+.touch-knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
+.touch-joy.sprint .touch-knob { background: rgba(245, 207, 58, 0.7); }
+.touch-btn { pointer-events: auto; touch-action: none; border: 2px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.45); color: #fff; font: 700 13px/1 system-ui, sans-serif; letter-spacing: 0.08em; border-radius: 50%; display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
+.touch-btn.down { background: rgba(255, 255, 255, 0.3); }
+.touch-pause { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 40px); left: max(12px, env(safe-area-inset-left)); width: 42px; height: 42px; font-size: 0; gap: 5px; }
+.touch-pause::before, .touch-pause::after { content: ""; width: 4px; height: 14px; border-radius: 1px; background: #fff; }
+.touch-buttons { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 190px; height: 190px; pointer-events: none; }
+.touch-buttons .touch-btn { position: absolute; }
+.touch-use { right: 0; bottom: 0; width: 88px; height: 88px; font-size: 15px; }
+.touch-use.ready { border-color: var(--accent); background: rgba(245, 207, 58, 0.3); box-shadow: 0 0 16px rgba(245, 207, 58, 0.5); }
+.touch-catch { right: 100px; bottom: 34px; width: 80px; height: 80px; border-color: rgba(229, 72, 77, 0.85); background: rgba(229, 72, 77, 0.3); }
+.touch-crouch { right: 16px; bottom: 104px; width: 64px; height: 64px; font-size: 10px; }
+.touch-crouch.on { border-color: var(--accent); color: var(--accent); }
+.touch-prev { right: 100px; bottom: 12px; width: 64px; height: 64px; font-size: 18px; }
+.hidden.touch-btn, .touch-layer.hidden, .touch-pad.hidden { display: none; }
+
+/* HUD on a phone: smaller, and out of the thumbs' way. */
+body.touch .hud-hint, body.touch .crosshair { display: none; }
+body.touch .hud-stamina { left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); width: 160px; transform: translateX(-50%); }
+body.touch .prompt { top: auto; bottom: 64px; }
+
+/* Small screens (phones, either way round). */
+@media (max-width: 900px), (max-height: 520px) {
+  .hud-top { top: 10px; left: 12px; right: 12px; }
+  .toasts { top: 64px; right: 12px; max-width: 48vw; }
+  .toast { font-size: 12px; padding: 5px 9px; }
+  .alert #alert-title { font-size: 20px; white-space: normal; }
+  .lobby-layer { padding: 10px; }
+  .lobby-card { max-height: calc(100vh - 20px); padding: 14px 16px; }
+  .menu-panel, .menu-panel.wide { max-height: calc(100vh - 20px); padding: 16px 18px 14px; }
+  .menu-panel .setting-row { grid-template-columns: 96px 1fr 44px; }
+  .panel-title { font-size: 22px; margin-bottom: 10px; }
+  .task-card { max-height: calc(100vh - 16px); padding: 12px 14px 14px; }
+  .join-card { padding: 20px 18px 14px; }
+  .cctv-corner { display: none; }
+}
+
+@media (max-width: 900px), (max-height: 520px) {
+  .setting-row { grid-template-columns: 110px 1fr 64px; gap: 8px; }
+  .setting-value { font-size: 11px; }
+}
+/* Phones held upright: the game needs the screen sideways. */
+@media (orientation: portrait) {
+  body.touch::after {
+    content: "Turn your phone sideways to play"; position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+    padding: 32px; text-align: center; background: #05060a; color: #f5cf3a; font: 700 20px/1.4 system-ui, sans-serif; letter-spacing: 0.06em;
+  }
+}
+body.touch .prompt kbd, body.touch .prompt .key { display: none; }

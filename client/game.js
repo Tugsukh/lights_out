@@ -32,6 +32,7 @@ import { createTaskUi } from './taskui.js';
 import { createAudio } from './audio.js';
 import { createPower } from './power.js';
 import { createJumpscare } from './jumpscare.js';
+import { createTouch, isTouchDevice } from './touch.js';
 import { createMenu } from './menu.js';
 import { createCctv } from './cctv.js';
 import { createFeed, LOOKS } from './feed.js';
@@ -49,6 +50,8 @@ export class ClientGame {
     // --- building blocks ------------------------------------------------------
     this.net = createNet();
     this.input = createInput();
+    // Phones and tablets: on-screen joystick and buttons instead of mouse + keyboard (touch.js).
+    this.touchMode = isTouchDevice();
     this.world = createWorld(canvas);
     this.controls = new PointerLockControls(this.world.camera, canvas);
     this.controls.pointerSpeed = PC.mouseSensitivity;
@@ -104,6 +107,19 @@ export class ClientGame {
       },
     });
     this.feed = createFeed(this.world.renderer);
+    if (this.touchMode) {
+      this.touch = createTouch({
+        look: (dx, dy) => this.touchLook(dx, dy),
+        use: () => this.onUseKey(+1),
+        prev: () => this.onUseKey(-1),
+        catch: () => this.tryCatch(),
+        pause: () => this.unlock(),
+      });
+      this.input.setTouch(this.touch.state);
+      document.querySelector('#click-to-play .click-title').textContent = 'TAP TO PLAY';
+      document.getElementById('blackout-lock').textContent = 'Tap when ready';
+      document.querySelector('.lobby-hint-card').innerHTML = 'Tap the pause button (top left) to bring this menu back while walking around.';
+    }
     this.power = createPower({ scene: this.world.scene, world: this.world, audio: this.audio });
     this.scare = createJumpscare({ camera: this.world.camera, carryLight: this.world.carryLight, feed: this.feed, audio: this.audio });
     this.cctv = createCctv(this.feed);
@@ -277,10 +293,10 @@ export class ClientGame {
     this.audio.setMusicVolume(s.music);
     if (qualityChanged) {
       // Auto starts on High and steps down by itself (see updateAutoQuality).
-      this.autoLevel = 0;
+      this.autoLevel = this.touchMode ? 1 : 0; // phones start on Medium
       this.fpsSamples = [];
       this.autoGraceUntil = performance.now() / 1000 + AUTO_QUALITY.graceSec;
-      this.setQualityLevel(s.quality === 'auto' ? QUALITY_STEPS[0] : s.quality);
+      this.setQualityLevel(s.quality === 'auto' ? QUALITY_STEPS[this.autoLevel] : s.quality);
     }
     this.hud.setStats(s.showFps);
     if (this.cctv && !this.lookOverride && s.look !== this.look) this.setLook(s.look);
@@ -362,7 +378,7 @@ export class ClientGame {
     this.screens.join.update(s);
     if (prevPhase !== s.phase) this.onPhaseChanged(prevPhase, s.phase);
     if (prevStatus !== this.self.status && (this.self.status === 'caught' || this.self.status === 'escaped')) {
-      if (document.pointerLockElement) document.exitPointerLock();
+      this.unlock();
     }
     this.refreshUi();
   }
@@ -372,13 +388,13 @@ export class ClientGame {
       this.endResult = null;
       this.spectateId = null;
       this.lastCountdown = null;
-      if (this.self.role === 'seeker') this.hud.alert('You are the SEEKER', 'Wait until the hiders have hidden. Then find them: click to catch.', 'danger', 4200);
+      if (this.self.role === 'seeker') this.hud.alert('You are the SEEKER', `Wait until the hiders have hidden. Then find them: ${this.touchMode ? 'tap CATCH' : 'click'} to catch.`, 'danger', 4200);
       else if (this.self.role === 'hider') this.hud.alert('You are a HIDER', 'Hide now! The stations switch on when the seeker starts looking.', 'ok', 4200);
       else this.hud.alert('A round is running', 'You play in the next one. Q / E switch who you watch.', 'info', 4200);
     }
     if (to === 'ended') {
       this.taskUi.hide();
-      if (document.pointerLockElement) document.exitPointerLock(); // the end screen needs the mouse
+      this.unlock(); // the end screen needs the mouse
     }
     if (to === 'lobby') {
       this.endResult = null;
@@ -436,8 +452,8 @@ export class ClientGame {
     switch (e.kind) {
       case 'seek':
         this.audio.play('seek');
-        if (this.self.role === 'seeker' && this.self.status === 'active') this.hud.alert('GO!', 'Find the hiders. Click when one is right in front of you.', 'danger', 3000);
-        else if (this.self.role === 'hider' && this.self.status === 'active') this.hud.alert('The seeker is coming', 'Stations are on: find the glowing screens and press E.', 'danger', 3500);
+        if (this.self.role === 'seeker' && this.self.status === 'active') this.hud.alert('GO!', `Find the hiders. ${this.touchMode ? 'Tap CATCH' : 'Click'} when one is right in front of you.`, 'danger', 3000);
+        else if (this.self.role === 'hider' && this.self.status === 'active') this.hud.alert('The seeker is coming', `Stations are on: find the glowing screens and ${this.touchMode ? 'tap USE' : 'press E'}.`, 'danger', 3500);
         break;
       case 'caught':
         if (me) {
@@ -599,9 +615,42 @@ export class ClientGame {
   }
 
   async lock(quiet = false) {
+    if (this.touchMode) {
+      // No mouse to capture: "playing" is just a switch. Go full screen, sideways, if the phone lets us.
+      this.locked = true;
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        el.requestFullscreen({ navigationUI: 'hide' })
+          .then(() => screen.orientation?.lock?.('landscape'))
+          .catch(() => {});
+      }
+      this.refreshUi();
+      return;
+    }
     const ok = await requestPointerLock(this.canvas, this.personal?.rawMouse);
     if (!ok && !quiet) this.hud.toast('Click the screen to capture the mouse.', 'info', 2500);
     this.refreshUi();
+  }
+
+  /** Stop playing: free the mouse (computer) or pause the touch controls (phone). */
+  unlock() {
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (this.touchMode && this.locked) {
+      this.locked = false;
+      this.touch.reset();
+      this.refreshUi();
+    }
+  }
+
+  /** Touch drag on the right half of the screen: turn and look up / down. */
+  touchLook(dx, dy) {
+    if (!this.canControl()) return; // (looking around also works inside a locker)
+    const k = 0.0042 * (this.personal?.sensitivity || 1);
+    const e = this.euler;
+    e.setFromQuaternion(this.world.camera.quaternion, 'YXZ');
+    e.y -= dx * k;
+    e.x = Math.max(-1.5, Math.min(1.5, e.x - dy * k));
+    this.world.camera.quaternion.setFromEuler(e);
   }
 
   /** Work out which overlay has to be on top of the 3D view. */
@@ -625,7 +674,7 @@ export class ClientGame {
     // The camera look runs on the menu, and in the game too unless turned off in Settings.
     this.feed.setInGame(joined);
     this.world.feed = !joined || this.personal?.camFx !== false ? this.feed : null;
-    s.menuHint(!joined && !this.menuPanel, this.menu.ready ? 'Point at something in the hall and click' : 'Loading…');
+    s.menuHint(!joined && !this.menuPanel, this.menu.ready ? (this.touchMode ? 'Tap something in the hall' : 'Point at something in the hall and click') : 'Loading…');
     s.lobby.show(joined && this.phase === 'lobby' && !this.locked && !task);
     s.end.show(ended && !!this.endResult);
     if (ended && this.endResult) s.end.render(this.endResult, this.isHost, false);
@@ -639,6 +688,11 @@ export class ClientGame {
   }
 
   clickText() {
+    if (this.touchMode) return this.clickTextRaw().replace(/Click/g, 'Tap').replace(/click/g, 'tap');
+    return this.clickTextRaw();
+  }
+
+  clickTextRaw() {
     if (this.phase === 'hiding') return this.self.role === 'seeker' ? 'Get ready to seek.' : 'The seeker is counting. Click and go hide!';
     if (this.phase === 'seeking') return this.self.role === 'seeker' ? 'Go and find them. Click to play.' : 'The seeker is on the loose. Click to play.';
     return 'Click to continue.';
@@ -693,6 +747,7 @@ export class ClientGame {
     this.updatePower(dt);
     this.updateSound(dt);
     this.updateHud();
+    if (this.touch) this.updateTouch();
     this.scare.update(dt);
     this.world.render(dt);
   }
@@ -887,6 +942,15 @@ export class ClientGame {
     this.stations.updateDoors(dt, { myExit: this.you.exitId, unlockedForMe, open });
   }
 
+  /** Phone controls: which buttons show, and what the USE button says. */
+  updateTouch() {
+    const role = this.self.role;
+    const cab = this.nearCabinet;
+    const label = this.you.hidden ? 'OUT' : this.nearFuse ? 'FIX' : cab ? (role === 'seeker' ? 'OPEN' : 'HIDE') : 'USE';
+    const canUse = !!(this.you.hidden || this.nearFuse || cab || this.nearStation?.state === 'open');
+    this.touch.update({ playing: this.canControl(), role, spectating: this.isSpectating, canUse, useLabel: label });
+  }
+
   /** Power cuts: lamps, sounds, the fuse box prompt, and a heads-up when a wing goes dark. */
   updatePower(dt) {
     const power = this.inRound ? this.lastSnap?.power || null : null;
@@ -1042,7 +1106,7 @@ export class ClientGame {
     } else if (role === 'hider' && status === 'active') {
       const exit = EXIT_BY_ID.get(this.you.exitId);
       if (this.you.unlocked) hud.setObjective('Door unlocked!', `Your exit: ${exit ? exit.hint : 'the green door'}`);
-      else hud.setObjective(`Tasks ${this.you.tasksDone.size} / ${this.you.tasksNeeded}`, hiding ? `Hide! Your exit later: ${exit ? exit.name : '?'}` : `Find glowing stations and press E · your exit: ${exit ? exit.name : '?'}`);
+      else hud.setObjective(`Tasks ${this.you.tasksDone.size} / ${this.you.tasksNeeded}`, hiding ? `Hide! Your exit later: ${exit ? exit.name : '?'}` : `Find glowing stations and ${this.touchMode ? 'tap USE' : 'press E'} · your exit: ${exit ? exit.name : '?'}`);
     } else {
       hud.setObjective(`Hiders remaining: ${info.active}`, tally);
     }
@@ -1084,6 +1148,7 @@ export class ClientGame {
       hud.setCanUse(false);
     }
 
+    if (this.touch) return hud.setHint(''); // phone: the on-screen buttons say what they do
     if (this.isSpectating) hud.setHint('Q / E switch player · M sound');
     else if (role === 'seeker') hud.setHint('WASD move · Shift sprint · C crawl · Click catch · E search lockers · M sound');
     else if (this.you.hidden) hud.setHint('E step out · mouse look around · M sound');
