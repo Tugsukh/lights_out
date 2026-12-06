@@ -57,7 +57,12 @@ cannot host it). Render can run it for free, built straight from this repo:
 2. After the first build (a few minutes) you get an address like
    `https://lights-out-xxxx.onrender.com`. Send it to your friends: everyone opens it in
    their browser, from anywhere.
-3. Every `git push` to `main` redeploys the game automatically.
+3. Every `git push` to `main` redeploys the game automatically, if Render's GitHub app has
+   access to the repo (GitHub → Settings → Applications → Render). If not, use
+   **Manual Deploy → Deploy latest commit** on the service's Render page.
+
+The public game runs at **https://lights-out-sg.onrender.com** (Render's Singapore region,
+the closest to Mongolia and East Asia).
 
 Good to know:
 
@@ -65,7 +70,8 @@ Good to know:
   takes about a minute to wake it up; then it plays normally.
 - Everyone with the address can join (there are no passwords). One round runs at a time
   on one server, the same as on a LAN.
-- Pick a region close to your players when Render asks; the farther away, the more lag.
+- The region is set in `render.yaml` (`region: singapore`). Pick one close to your players;
+  the farther away, the more lag.
 
 
 1. The game opens on a **start menu inside the school's entrance hall**, seen through a security
